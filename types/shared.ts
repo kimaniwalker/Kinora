@@ -12,6 +12,8 @@ export type Timestamp = string;
 
 export type BusinessType = "contractor" | "venue";
 export type BusinessMemberRole = "owner" | "manager" | "staff";
+export type BusinessMediaPlacement = "logo" | "cover" | "gallery";
+export type BusinessMediaKind = "image" | "video";
 export type PreferredVendorStatus = "invited" | "approved" | "declined" | "removed";
 export type PricingType =
   | "flat"

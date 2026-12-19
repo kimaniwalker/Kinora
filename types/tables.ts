@@ -2,6 +2,8 @@ import type {
   AvailabilityBlockType,
   BookingLeadSource,
   BookingStatus,
+  BusinessMediaKind,
+  BusinessMediaPlacement,
   BusinessMemberRole,
   BusinessType,
   ContractSignerRole,
@@ -60,6 +62,23 @@ export interface BusinessMember {
   user_id: UUID;
   role: BusinessMemberRole;
   created_at: Timestamp;
+}
+
+export interface BusinessMedia {
+  id: UUID;
+  business_id: UUID;
+  offering_id: UUID | null;
+  placement: BusinessMediaPlacement;
+  media_kind: BusinessMediaKind;
+  storage_path: string;
+  url: string;
+  alt_text: string | null;
+  caption: string | null;
+  sort_order: number;
+  is_featured: boolean;
+  uploaded_by: UUID | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
 }
 
 export interface BusinessIntegration {

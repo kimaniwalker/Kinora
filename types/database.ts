@@ -4,6 +4,7 @@ import type {
     BookingLineItem,
     Business,
     BusinessIntegration,
+    BusinessMedia,
     BusinessMember,
     Contract,
     ContractSignature,
@@ -41,6 +42,7 @@ export type TableDefinitions = {
         Business,
         "owner_id" | "business_type" | "name" | "slug" | "category"
     >;
+    business_media: TableDefinition<BusinessMedia, "business_id" | "storage_path" | "url">;
     business_members: TableDefinition<BusinessMember, "business_id" | "user_id" | "role">;
     business_integrations: TableDefinition<BusinessIntegration, "business_id">;
     preferred_vendors: TableDefinition<PreferredVendor, "venue_id" | "contractor_id">;

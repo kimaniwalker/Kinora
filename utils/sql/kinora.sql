@@ -64,7 +64,9 @@ create table public.businesses (
   is_published boolean not null default false,
   archived_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint businesses_slug_format
+    check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$')
 );
 
 -- D. Business Members (supports multi-business users and team dashboards)
@@ -131,6 +133,30 @@ create table public.offerings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, business_id) -- supports composite FK integrity check on bookings
+);
+
+-- G2. Business Media (logos, covers, and sortable gallery items)
+create table public.business_media (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  offering_id uuid,
+  placement text not null default 'gallery'
+    check (placement in ('logo', 'cover', 'gallery')),
+  media_kind text not null default 'image'
+    check (media_kind in ('image', 'video')),
+  storage_path text not null,
+  url text not null,
+  alt_text text,
+  caption text,
+  sort_order int not null default 0,
+  is_featured boolean not null default false,
+  uploaded_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint fk_business_media_offering_matches_business
+    foreign key (offering_id, business_id)
+    references public.offerings(id, business_id)
+    on delete set null (offering_id)
 );
 
 -- H. Events (customer's overall event plan; wrapper for multiple bookings)
@@ -330,6 +356,17 @@ create index idx_preferred_vendors_venue_id on public.preferred_vendors(venue_id
 create index idx_preferred_vendors_contractor_id on public.preferred_vendors(contractor_id);
 
 create index idx_offerings_business_id on public.offerings(business_id);
+create unique index idx_business_media_one_logo
+  on public.business_media(business_id)
+  where placement = 'logo';
+create unique index idx_business_media_one_cover
+  on public.business_media(business_id)
+  where placement = 'cover';
+create index idx_business_media_gallery_order
+  on public.business_media(business_id, placement, sort_order, created_at);
+create index idx_business_media_offering_id
+  on public.business_media(offering_id)
+  where offering_id is not null;
 create index idx_events_customer_id on public.events(customer_id);
 
 create index idx_bookings_event_id on public.bookings(event_id);
@@ -368,6 +405,9 @@ create trigger set_preferred_vendors_updated_at before update on public.preferre
   for each row execute function public.handle_updated_at();
 
 create trigger set_offerings_updated_at before update on public.offerings
+  for each row execute function public.handle_updated_at();
+
+create trigger set_business_media_updated_at before update on public.business_media
   for each row execute function public.handle_updated_at();
 
 create trigger set_events_updated_at before update on public.events
@@ -764,6 +804,7 @@ alter table public.business_members enable row level security;
 alter table public.business_integrations enable row level security;
 alter table public.preferred_vendors enable row level security;
 alter table public.offerings enable row level security;
+alter table public.business_media enable row level security;
 alter table public.events enable row level security;
 alter table public.bookings enable row level security;
 alter table public.booking_line_items enable row level security;
@@ -854,6 +895,31 @@ create policy "Owners and managers can manage offerings"
   on public.offerings for all
   using (public.is_business_member(business_id, array['owner', 'manager']))
   with check (public.is_business_member(business_id, array['owner', 'manager']));
+
+-- Business Media
+create policy "Public can view published business media"
+  on public.business_media for select
+  using (
+    exists (
+      select 1 from public.businesses b
+      where b.id = business_id
+        and b.is_published = true
+        and b.archived_at is null
+    )
+    or public.is_business_member(business_id)
+  );
+create policy "Business members can insert media"
+  on public.business_media for insert
+  with check (
+    public.is_business_member(business_id, array['owner', 'manager', 'staff'])
+  );
+create policy "Owners and managers can update media"
+  on public.business_media for update
+  using (public.is_business_member(business_id, array['owner', 'manager']))
+  with check (public.is_business_member(business_id, array['owner', 'manager']));
+create policy "Owners and managers can delete media"
+  on public.business_media for delete
+  using (public.is_business_member(business_id, array['owner', 'manager']));
 
 -- Events (customer owns; linked business members can read)
 create policy "Customers and linked businesses can view events"
