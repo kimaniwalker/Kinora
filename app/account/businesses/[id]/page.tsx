@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, ClipboardList } from "lucide-react";
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -32,6 +32,7 @@ async function EditBusinessForm({ params }: { params: Promise<{ id: string }> })
   const { data: media, error: mediaError } = await supabase.from("business_media")
     .select("id, business_id, offering_id, placement, media_kind, storage_path, url, alt_text, caption, sort_order, is_featured, uploaded_by, created_at, updated_at")
     .eq("business_id", id)
+    .is("offering_id", null)
     .order("placement", { ascending: true })
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true })
@@ -39,6 +40,10 @@ async function EditBusinessForm({ params }: { params: Promise<{ id: string }> })
 
   return (
     <div className="space-y-10">
+      <div className="flex justify-end">
+        <Link href={`/account/businesses/${id}/calendar`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><CalendarDays aria-hidden="true" size={17} />Calendar</Link>
+        <Link href={`/account/businesses/${id}/offerings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><ClipboardList aria-hidden="true" size={17} />Service offerings</Link>
+      </div>
       <BusinessForm business={business} />
       {mediaError ? (
         <p role="alert" className="border-t border-zinc-200 pt-7 text-sm text-red-700 dark:border-zinc-800 dark:text-red-400">Unable to load business media. Check the media table&apos;s Data API access and try again.</p>

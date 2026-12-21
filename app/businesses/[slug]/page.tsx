@@ -6,11 +6,13 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
 
-import type { Business, BusinessMedia } from "@/types";
+import BookingRequestForm, { SignInToRequest } from "@/components/Calendar/BookingRequestForm";
+import type { Business, BusinessMedia, Offering } from "@/types";
 import { createClient } from "@/utils/supabase/server";
 
 type PublicBusiness = Pick<Business, "id" | "name" | "slug" | "business_type" | "category" | "description" | "city" | "state">;
-type PublicMedia = Pick<BusinessMedia, "id" | "placement" | "media_kind" | "url" | "alt_text" | "caption" | "sort_order">;
+type PublicMedia = Pick<BusinessMedia, "id" | "offering_id" | "placement" | "media_kind" | "url" | "alt_text" | "caption" | "sort_order">;
+type PublicOffering = Pick<Offering, "id" | "title" | "description" | "pricing_type" | "base_price_cents" | "weekend_price_cents" | "deposit_percent">;
 
 const getPublicBusiness = cache(async (slug: string) => {
   await io();
@@ -25,14 +27,22 @@ const getPublicBusiness = cache(async (slug: string) => {
   if (error || !business) return null;
 
   const { data: media, error: mediaError } = await supabase.from("business_media")
-    .select("id, placement, media_kind, url, alt_text, caption, sort_order")
+    .select("id, offering_id, placement, media_kind, url, alt_text, caption, sort_order")
     .eq("business_id", business.id)
     .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+
+  const { data: offerings, error: offeringsError } = await supabase.from("offerings")
+    .select("id, title, description, pricing_type, base_price_cents, weekend_price_cents, deposit_percent")
+    .eq("business_id", business.id)
+    .eq("is_active", true)
+    .order("title", { ascending: true })
     .order("id", { ascending: true });
 
   return {
     business: business as PublicBusiness,
     media: (mediaError ? [] : media ?? []) as PublicMedia[],
+    offerings: (offeringsError ? [] : offerings ?? []) as PublicOffering[],
   };
 });
 
@@ -61,11 +71,13 @@ async function PublicBusinessDetails({ params }: PageProps) {
   const { slug } = await params;
   const page = await getPublicBusiness(slug);
   if (!page) notFound();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const { business, media } = page;
+  const { business, media, offerings } = page;
   const logo = media.find((item) => item.placement === "logo" && item.media_kind === "image");
   const cover = media.find((item) => item.placement === "cover" && item.media_kind === "image");
-  const gallery = media.filter((item) => item.placement === "gallery" && item.media_kind === "image");
+  const gallery = media.filter((item) => item.placement === "gallery" && item.media_kind === "image" && item.offering_id === null);
 
   return (
     <main className="min-h-svh bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
@@ -93,6 +105,33 @@ async function PublicBusinessDetails({ params }: PageProps) {
         {business.description && <section aria-label="About" className="mt-10 max-w-3xl border-t border-zinc-200 pt-7 dark:border-zinc-800">
           <p className="whitespace-pre-line text-base leading-7 text-zinc-700 dark:text-zinc-300">{business.description}</p>
         </section>}
+
+        {offerings.length > 0 && <section aria-labelledby="offerings-heading" className="mt-10 border-t border-zinc-200 pt-7 dark:border-zinc-800">
+          <h2 id="offerings-heading" className="mb-5 text-lg font-semibold">Services</h2>
+          <ul className="divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            {offerings.map((offering) => {
+              const pricingLabel = offering.pricing_type === "custom_quote"
+                ? "Custom quote"
+                : `$${(offering.base_price_cents / 100).toFixed(2)}${offering.pricing_type === "flat" || offering.pricing_type === "starting_at" ? "" : ` / ${offering.pricing_type.replace("per_", "")}`}`;
+              return <li key={offering.id} className="flex flex-wrap justify-between gap-3 py-5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="wrap-break-word text-base font-semibold">{offering.title}</h3>
+                  {offering.description && <p className="mt-1 whitespace-pre-line text-sm text-zinc-600 dark:text-zinc-400">{offering.description}</p>}
+                  {media.some((item) => item.offering_id === offering.id && item.media_kind === "image") && <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {media.filter((item) => item.offering_id === offering.id && item.media_kind === "image").map((item) => <li key={item.id} className="relative aspect-4/3 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-900"><Image src={item.url} alt={item.alt_text || item.caption || `${offering.title} photo`} fill unoptimized className="object-cover" sizes="(max-width: 640px) 50vw, 33vw" /></li>)}
+                  </ul>}
+                </div>
+                <p className="text-sm font-semibold">{pricingLabel}{offering.weekend_price_cents !== null && <span className="block text-xs font-normal text-zinc-600 dark:text-zinc-400">Weekends ${((offering.weekend_price_cents ?? 0) / 100).toFixed(2)}</span>}</p>
+              </li>;
+            })}
+          </ul>
+        </section>}
+
+        <section aria-labelledby="booking-request-heading" className="mt-10 border-t border-zinc-200 pt-7 dark:border-zinc-800">
+          <h2 id="booking-request-heading" className="mb-2 text-lg font-semibold">Request a booking</h2>
+          <p className="mb-5 text-sm text-zinc-600 dark:text-zinc-400">A request is not a confirmed booking. The business will review your dates and send a quote.</p>
+          {user ? <BookingRequestForm businessId={business.id} offerings={offerings} /> : <SignInToRequest />}
+        </section>
 
         {gallery.length > 0 && <section aria-labelledby="gallery-heading" className="mt-10 border-t border-zinc-200 pt-7 dark:border-zinc-800">
           <h2 id="gallery-heading" className="mb-5 text-lg font-semibold">Gallery</h2>
