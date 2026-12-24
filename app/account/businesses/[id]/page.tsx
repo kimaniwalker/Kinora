@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ClipboardList } from "lucide-react";
+import { ArrowLeft, CalendarDays, ClipboardList, CreditCard } from "lucide-react";
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -41,6 +41,7 @@ async function EditBusinessForm({ params }: { params: Promise<{ id: string }> })
   return (
     <div className="space-y-10">
       <div className="flex justify-end">
+        <Link href={`/account/businesses/${id}/payments`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><CreditCard aria-hidden="true" size={17} />Payments and contracts</Link>
         <Link href={`/account/businesses/${id}/calendar`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><CalendarDays aria-hidden="true" size={17} />Calendar</Link>
         <Link href={`/account/businesses/${id}/offerings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><ClipboardList aria-hidden="true" size={17} />Service offerings</Link>
       </div>

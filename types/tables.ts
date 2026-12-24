@@ -229,6 +229,13 @@ export interface PaymentRefund {
   created_at: Timestamp;
 }
 
+export interface PaymentCheckout {
+  payment_id: UUID;
+  stripe_destination_account_id: string;
+  availability_block_id: UUID;
+  return_origin: string;
+}
+
 export interface StripeWebhookEvent {
   event_id: string;
   event_type: string;

@@ -12,6 +12,7 @@ import type {
     Message,
     Offering,
     Payment,
+    PaymentCheckout,
     PaymentRefund,
     PlatformAdmin,
     PreferredVendor,
@@ -71,6 +72,7 @@ export type TableDefinitions = {
         "booking_id" | "payer_id" | "payment_type" | "amount_cents"
     >;
     payment_refunds: TableDefinition<PaymentRefund, "payment_id" | "amount_cents">;
+    payment_checkouts: TableDefinition<PaymentCheckout, keyof PaymentCheckout>;
     stripe_webhook_events: TableDefinition<StripeWebhookEvent, "event_id" | "event_type">;
     subscriptions: TableDefinition<Subscription, "business_id">;
     messages: TableDefinition<Message, "booking_id" | "sender_id" | "body">;

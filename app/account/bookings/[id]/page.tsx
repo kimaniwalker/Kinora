@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { AcceptBookingQuoteButton, BookingQuoteForm } from "@/components/Booking/BookingActions";
+import { BookingCheckout } from "@/components/Booking/BookingCheckout";
 import { createClient } from "@/utils/supabase/server";
 import type { Booking, BookingLineItem, BusinessMemberRole, Payment, PaymentRefund } from "@/types";
 
@@ -26,9 +27,16 @@ function dateTime(timestamp: string) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(timestamp));
 }
 
-async function BookingDetailsContent({ params }: { params: Promise<{ id: string }> }) {
+type BookingPageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ checkout?: string | string[] }>;
+};
+
+async function BookingDetailsContent({ params, searchParams }: BookingPageProps) {
   await io();
   const { id } = await params;
+  const query = await searchParams;
+  const checkoutReturn = typeof query.checkout === "string" && ["returned", "cancelled"].includes(query.checkout) ? query.checkout : null;
   if (!uuidPattern.test(id)) notFound();
 
   const supabase = await createClient();
@@ -78,6 +86,11 @@ async function BookingDetailsContent({ params }: { params: Promise<{ id: string 
   const depositPaid = payments.filter((payment) => payment.payment_type === "deposit").reduce((sum, payment) => sum + netPaid(payment), 0);
   const balancePaid = payments.filter((payment) => payment.payment_type !== "deposit").reduce((sum, payment) => sum + netPaid(payment), 0);
   const balanceDue = Math.max(0, booking.total_cents - depositPaid - balancePaid);
+  const depositDue = Math.min(balanceDue, Math.max(0, booking.deposit_cents - depositPaid));
+  const pendingPayment = payments.find((payment) => payment.status === "pending");
+  const canPay = isCustomer && ["deposit_pending", "confirmed", "completed"].includes(booking.status) && booking.currency === "usd";
+  const checkoutLabel = pendingPayment ? `Resume ${pendingPayment.payment_type.replaceAll("_", " ")} checkout` :
+    balanceDue > 0 ? `Pay ${depositDue > 0 ? "deposit" : "balance"} ${amount(depositDue || balanceDue, booking.currency)}` : null;
   const businessName = businessResult.data?.name ?? "Business";
 
   return <main className="min-h-svh bg-zinc-50 px-6 py-10 font-sans text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50 sm:px-10"><div className="mx-auto max-w-3xl">
@@ -92,11 +105,12 @@ async function BookingDetailsContent({ params }: { params: Promise<{ id: string 
 
     <section aria-labelledby="payments-heading" className="border-b border-zinc-200 pb-6 dark:border-zinc-800"><h2 id="payments-heading" className="mb-4 text-lg font-semibold">Deposit and balance</h2><dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm"><dt className="text-zinc-600 dark:text-zinc-400">Total</dt><dd className="text-right font-medium">{amount(booking.total_cents, booking.currency)}</dd><dt className="text-zinc-600 dark:text-zinc-400">Deposit due</dt><dd className="text-right">{amount(Math.max(0, booking.deposit_cents - depositPaid), booking.currency)} <span className="text-xs text-zinc-500">of {amount(booking.deposit_cents, booking.currency)}</span></dd><dt className="text-zinc-600 dark:text-zinc-400">Deposit received</dt><dd className="text-right">{amount(depositPaid, booking.currency)}</dd><dt className="text-zinc-600 dark:text-zinc-400">Balance received</dt><dd className="text-right">{amount(balancePaid, booking.currency)}</dd><dt className="font-semibold">Remaining</dt><dd className="text-right font-semibold">{amount(balanceDue, booking.currency)}</dd></dl>
       {payments.length ? <ul className="mt-5 divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{payments.map((payment) => <li key={payment.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span className="capitalize">{payment.payment_type.replaceAll("_", " ")} · <span className="text-zinc-500">{payment.status.replaceAll("_", " ")}</span></span><span>{amount(payment.amount_cents, booking.currency)}</span></li>)}</ul> : <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">No payments have been recorded.</p>}
-      <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Payment records are updated by the payment processor; this page does not initiate charges.</p>
+      {canPay && <BookingCheckout bookingId={id} label={checkoutLabel} hasPendingPayment={!!pendingPayment} checkoutReturn={checkoutReturn} />}
+      <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Sandbox payments only. Payment status is confirmed by Stripe.</p>
     </section>
   </div></main>;
 }
 
-export default function BookingDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  return <Suspense fallback={<main className="min-h-svh p-8 text-sm text-zinc-600 dark:text-zinc-400">Loading booking...</main>}><BookingDetailsContent params={params} /></Suspense>;
+export default function BookingDetailsPage(props: BookingPageProps) {
+  return <Suspense fallback={<main className="min-h-svh p-8 text-sm text-zinc-600 dark:text-zinc-400">Loading booking...</main>}><BookingDetailsContent {...props} /></Suspense>;
 }
