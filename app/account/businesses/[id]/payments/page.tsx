@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -35,7 +35,7 @@ async function PaymentsContent({ params }: { params: Promise<{ id: string }> }) 
   if (!business) notFound();
 
   const configured = Boolean(process.env.STRIPE_SECRET_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
-  return <ConnectOnboarding businessId={business.id} publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""} configured={configured} />;
+  return <><Link href={`/account/businesses/${id}/payments/history`} className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:border-zinc-700 dark:hover:bg-zinc-900"><ReceiptText aria-hidden="true" size={17} />Payment history</Link><ConnectOnboarding businessId={business.id} publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""} configured={configured} /></>;
 }
 
 export default function PaymentsPage({ params }: { params: Promise<{ id: string }> }) {

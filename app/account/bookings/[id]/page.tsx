@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { AcceptBookingQuoteButton, BookingQuoteForm } from "@/components/Booking/BookingActions";
 import { BookingCheckout } from "@/components/Booking/BookingCheckout";
+import BookingConversation from "@/components/Booking/BookingConversation";
 import { createClient } from "@/utils/supabase/server";
 import type { Booking, BookingLineItem, BusinessMemberRole, Payment, PaymentRefund } from "@/types";
 
@@ -29,7 +30,7 @@ function dateTime(timestamp: string) {
 
 type BookingPageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ checkout?: string | string[] }>;
+  searchParams: Promise<{ checkout?: string | string[]; before?: string | string[] }>;
 };
 
 async function BookingDetailsContent({ params, searchParams }: BookingPageProps) {
@@ -97,6 +98,8 @@ async function BookingDetailsContent({ params, searchParams }: BookingPageProps)
     <Link href={isCustomer ? "/account/bookings" : `/account/businesses/${booking.business_id}/calendar`} className="mb-8 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-zinc-600 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 dark:text-zinc-300 dark:hover:text-white"><ArrowLeft aria-hidden="true" size={16} />{isCustomer ? "My bookings" : "Business calendar"}</Link>
     <header className="mb-8 flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-400">Booking · {id.slice(0, 8)}</p><h1 className="text-2xl font-semibold">{businessName}</h1><p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{dateTime(booking.event_start)} to {dateTime(booking.event_end)}</p></div><span className="rounded-sm bg-emerald-100 px-2.5 py-1.5 text-sm font-medium capitalize text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{statusText(booking.status)}</span></header>
 
+    <a href="#booking-messages" className="mb-6 inline-flex min-h-10 items-center text-sm font-medium text-emerald-800 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 dark:text-emerald-300">Messages</a>
+
     <section aria-labelledby="booking-status-heading" className="mb-8 border-y border-zinc-200 py-6 dark:border-zinc-800"><h2 id="booking-status-heading" className="mb-4 text-lg font-semibold">Status</h2><ol className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{(["inquiry", "quoted", "deposit_pending", "confirmed"] as const).map((step) => <li key={step} className={`rounded-md border p-3 capitalize ${booking.status === step ? "border-emerald-700 bg-emerald-50 font-semibold text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100" : "border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"}`}>{statusText(step)}</li>)}</ol>{booking.status === "completed" && <p className="mt-3 text-sm font-medium">Completed</p>}{["cancelled", "rejected", "expired"].includes(booking.status) && <p className="mt-3 text-sm font-medium capitalize">{statusText(booking.status)}</p>}</section>
 
     {booking.notes && <section aria-label="Request notes" className="mb-8 border-b border-zinc-200 pb-6 dark:border-zinc-800"><h2 className="mb-2 text-sm font-semibold">Request notes</h2><p className="whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{booking.notes}</p></section>}
@@ -108,6 +111,7 @@ async function BookingDetailsContent({ params, searchParams }: BookingPageProps)
       {canPay && <BookingCheckout bookingId={id} label={checkoutLabel} hasPendingPayment={!!pendingPayment} checkoutReturn={checkoutReturn} />}
       <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Sandbox payments only. Payment status is confirmed by Stripe.</p>
     </section>
+    <BookingConversation bookingId={id} customerId={booking.customer_id} currentUserId={user.id} businessName={businessName} before={query.before} />
   </div></main>;
 }
 
