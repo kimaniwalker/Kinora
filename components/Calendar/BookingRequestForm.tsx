@@ -55,6 +55,7 @@ export default function BookingRequestForm({ businessId, offerings }: { business
   );
 }
 
-export function SignInToRequest() {
-  return <p className="text-sm text-zinc-600 dark:text-zinc-400">Please <Link href="/login" className="font-medium text-emerald-800 underline underline-offset-2 dark:text-emerald-300">sign in</Link> to request a booking.</p>;
+export function SignInToRequest({ businessSlug }: { businessSlug: string }) {
+  const next = encodeURIComponent(`/businesses/${businessSlug}#booking-request-heading`);
+  return <p className="text-sm text-zinc-600 dark:text-zinc-400">Please <Link href={`/login?next=${next}`} className="font-medium text-emerald-800 underline underline-offset-2 dark:text-emerald-300">sign in</Link> to request a booking.</p>;
 }

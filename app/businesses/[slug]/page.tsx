@@ -81,11 +81,12 @@ async function PublicBusinessDetails({ params }: PageProps) {
 
   return (
     <main className="min-h-svh bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
-      <header className="mx-auto flex min-h-16 max-w-5xl items-center px-5 sm:px-8">
+      <header className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
         <Link href="/" className="inline-flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700">
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-800 text-sm font-bold text-white">K</span>
           <span className="text-base font-semibold">Kinora</span>
         </Link>
+        <Link href="/#results" className="inline-flex min-h-10 items-center text-sm font-medium text-zinc-700 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 dark:text-zinc-300 dark:hover:text-emerald-300">Browse businesses</Link>
       </header>
 
       <div className="mx-auto max-w-5xl px-5 pb-16 sm:px-8">
@@ -130,7 +131,7 @@ async function PublicBusinessDetails({ params }: PageProps) {
         <section aria-labelledby="booking-request-heading" className="mt-10 border-t border-zinc-200 pt-7 dark:border-zinc-800">
           <h2 id="booking-request-heading" className="mb-2 text-lg font-semibold">Request a booking</h2>
           <p className="mb-5 text-sm text-zinc-600 dark:text-zinc-400">A request is not a confirmed booking. The business will review your dates and send a quote.</p>
-          {user ? <BookingRequestForm businessId={business.id} offerings={offerings} /> : <SignInToRequest />}
+          {user ? <BookingRequestForm businessId={business.id} offerings={offerings} /> : <SignInToRequest businessSlug={business.slug} />}
         </section>
 
         {gallery.length > 0 && <section aria-labelledby="gallery-heading" className="mt-10 border-t border-zinc-200 pt-7 dark:border-zinc-800">

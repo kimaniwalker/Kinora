@@ -11,7 +11,7 @@ type LoginFields = {
   password: string;
 };
 
-export default function LoginPage() {
+export default function LoginPage({ returnTo = "/" }: { returnTo?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const {
@@ -46,7 +46,7 @@ export default function LoginPage() {
       resetField("password");
 
       if (result.authenticated) {
-        router.replace("/");
+        router.replace(returnTo);
         router.refresh();
         return;
       }

@@ -1,69 +1,51 @@
 import Image from "next/image";
+import Link from "next/link";
+import { io } from "next/cache";
+import { Suspense } from "react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, MapPin, Search, Store } from "lucide-react";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import { parseMarketplaceFilters, searchMarketplace, type MarketplaceFilters, type MarketplaceParams } from "@/utils/marketplace/discovery";
+
+function pageLink(filters: MarketplaceFilters, page: number) {
+  const query = new URLSearchParams();
+  if (filters.category) query.set("category", filters.category);
+  if (filters.location) query.set("location", filters.location);
+  if (page > 1) query.set("page", String(page));
+  return `/${query.size ? `?${query.toString()}` : ""}#results`;
+}
+
+function SearchForm({ category, location }: { category: string; location: string }) {
+  return <form action="/" className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+    <div><label htmlFor="category" className="mb-2 block text-sm font-semibold text-zinc-800">Category</label><div className="relative"><Search aria-hidden="true" size={19} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-zinc-500" /><input id="category" name="category" type="search" maxLength={100} defaultValue={category} placeholder="Catering, photography..." className="h-13 w-full rounded-md border border-zinc-300 bg-white pr-4 pl-11 text-sm text-zinc-950 outline-none placeholder:text-zinc-500 focus-visible:border-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-700/25" /></div></div>
+    <div><label htmlFor="location" className="mb-2 block text-sm font-semibold text-zinc-800">Location</label><div className="relative"><MapPin aria-hidden="true" size={19} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-zinc-500" /><input id="location" name="location" type="search" maxLength={100} defaultValue={location} placeholder="City or state" className="h-13 w-full rounded-md border border-zinc-300 bg-white pr-4 pl-11 text-sm text-zinc-950 outline-none placeholder:text-zinc-500 focus-visible:border-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-700/25" /></div></div>
+    <button type="submit" className="inline-flex h-13 items-center justify-center gap-2 rounded-md bg-emerald-800 px-6 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"><Search aria-hidden="true" size={18} />Search</button>
+  </form>;
+}
+
+async function Marketplace({ searchParams }: { searchParams: Promise<MarketplaceParams> }) {
+  await io();
+  const params = await searchParams;
+  const filters = parseMarketplaceFilters(params);
+  const category = typeof params.category === "string" ? params.category.slice(0, 100) : "";
+  const location = typeof params.location === "string" ? params.location.slice(0, 100) : "";
+  const result = filters ? await searchMarketplace(filters) : null;
+  const activeFilters = Boolean(filters?.category || filters?.location);
+
+  return <>
+    <section aria-labelledby="find-heading" className="border-b border-zinc-200 bg-[#f3f5f0]"><div className="mx-auto max-w-6xl px-5 py-9 sm:px-8 sm:py-12"><p className="mb-3 text-xs font-bold uppercase text-emerald-800">Kinora marketplace</p><h1 id="find-heading" className="mb-7 text-3xl font-semibold text-zinc-950 sm:text-4xl">Find event services</h1><SearchForm category={category} location={location} /></div></section>
+    <section id="results" aria-labelledby="results-heading" className="mx-auto min-h-96 max-w-6xl scroll-mt-4 px-5 py-10 sm:px-8 sm:py-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs font-bold uppercase text-emerald-800">Discover</p><h2 id="results-heading" className="text-2xl font-semibold text-zinc-950">Businesses</h2></div>{activeFilters && <Link href="/#results" className="inline-flex min-h-10 items-center text-sm font-medium text-emerald-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Clear filters</Link>}</div>
+      {!filters ? <div role="alert" className="border-y border-zinc-200 py-10"><h3 className="font-semibold">Check your search</h3><p className="mt-2 text-sm text-zinc-600">Use a category and a city or state, with a comma between city and state.</p></div> : result?.status === "error" ? <div role="alert" className="border-y border-zinc-200 py-10"><h3 className="font-semibold">Unable to load businesses</h3><a href={pageLink(filters, filters.page)} className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-emerald-800 underline underline-offset-4">Try again</a></div> : result?.status === "success" && <>
+        {result.businesses.length ? <ul className="grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{result.businesses.map((business, index) => {
+          const cover = result.media.find((item) => item.business_id === business.id && item.placement === "cover");
+          const logo = result.media.find((item) => item.business_id === business.id && item.placement === "logo");
+          return <li key={business.id} className="min-w-0"><Link href={`/businesses/${business.slug}`} className="group block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"><div className="relative aspect-4/3 overflow-hidden rounded-md bg-[#e6ede8]">{cover ? <Image src={cover.url} alt={cover.alt_text || ""} fill unoptimized loading={index === 0 ? "eager" : "lazy"} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" /> : logo ? <Image src={logo.url} alt={logo.alt_text || ""} fill unoptimized loading={index === 0 ? "eager" : "lazy"} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-contain p-8" /> : <div className="flex h-full flex-col items-center justify-center gap-2 text-emerald-800"><Store aria-hidden="true" size={30} strokeWidth={1.3} /><span className="text-xs font-medium">{business.business_type === "venue" ? "Venue" : "Service provider"}</span></div>}<span className="absolute top-3 left-3 rounded-sm bg-white px-2.5 py-1 text-xs font-semibold capitalize text-zinc-800">{business.business_type === "venue" ? "Venue" : "Service provider"}</span></div><div className="pt-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="mb-1 text-xs font-semibold uppercase text-emerald-800">{business.category.replaceAll("_", " ")}</p><h3 className="wrap-break-word text-lg font-semibold text-zinc-950 group-hover:text-emerald-800">{business.name}</h3></div><ArrowDownRight aria-hidden="true" size={20} className="mt-1 shrink-0 text-zinc-400 group-hover:text-emerald-800" /></div><p className="mt-2 flex items-center gap-1.5 text-sm text-zinc-600"><MapPin aria-hidden="true" size={15} className="shrink-0" /><span className="wrap-break-word">{business.city}, {business.state}</span></p>{business.description && <p className="mt-3 line-clamp-2 text-sm leading-6 text-zinc-600">{business.description}</p>}</div></Link></li>;
+        })}</ul> : <div className="border-y border-zinc-200 py-12"><Store aria-hidden="true" size={25} className="mb-4 text-emerald-800" /><h3 className="font-semibold text-zinc-950">{activeFilters ? "No matching businesses" : "No businesses found"}</h3><p className="mt-2 text-sm text-zinc-600">{filters.page > 1 ? "There are no businesses on this page." : activeFilters ? "Try a different category or location." : "Check back for new listings."}</p>{activeFilters && <Link href="/#results" className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-emerald-800 underline underline-offset-4">See all businesses</Link>}</div>}
+        {(filters.page > 1 || result.hasNext) && <nav aria-label="Business results pages" className="mt-10 flex items-center justify-between gap-3 border-t border-zinc-200 pt-5"><div>{filters.page > 1 && <Link href={pageLink(filters, filters.page - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"><ArrowLeft size={16} aria-hidden="true" />Previous</Link>}</div><span className="text-sm text-zinc-500">Page {filters.page}</span><div>{result.hasNext && <Link href={pageLink(filters, filters.page + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Next<ArrowRight size={16} aria-hidden="true" /></Link>}</div></nav>}
+      </>}
+    </section>
+  </>;
+}
+
+export default function Home({ searchParams }: { searchParams: Promise<MarketplaceParams> }) {
+  return <main className="min-h-svh bg-white font-sans text-zinc-950"><header className="border-b border-zinc-200 bg-white"><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8"><Link href="/" className="inline-flex items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"><span aria-hidden="true" className="flex size-9 items-center justify-center rounded-md bg-emerald-800 text-sm font-bold text-white">K</span><span className="text-xl font-semibold">Kinora</span></Link><nav aria-label="Main navigation" className="flex items-center gap-5"><Link href="/#results" className="hidden min-h-10 items-center text-sm font-medium text-zinc-700 hover:text-emerald-800 sm:inline-flex">Explore</Link><Link href="/account" className="inline-flex min-h-10 items-center rounded-md border border-zinc-300 px-4 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">My account</Link></nav></div></header><Suspense fallback={<div role="status" className="mx-auto w-full max-w-6xl px-5 py-12 text-sm text-zinc-600 sm:px-8">Loading businesses...</div>}><Marketplace searchParams={searchParams} /></Suspense><footer className="border-t border-zinc-200"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-6 text-sm text-zinc-500 sm:px-8"><span className="font-semibold text-zinc-800">Kinora</span><Link href="/account/businesses" className="inline-flex min-h-10 items-center font-medium text-emerald-800 hover:underline">Manage your business <ArrowRight size={15} aria-hidden="true" className="ml-1" /></Link></div></footer></main>;
 }
